@@ -15,14 +15,6 @@ st.set_page_config(
 
 # ---------------------------------------------------------
 # CUSTOM BRANDING & SOFT HIGH-CONTRAST THEME (NO EMOJIS)
-# Palette:
-#   Background Primary : #F7F5F0 (Warm Alabaster)
-#   Surface / Cards    : #FFFFFF (Crisp White)
-#   Sidebar Surface    : #EFECE6 (Soft Sand)
-#   Primary Brand      : #1B3B36 (Deep Forest Slate)
-#   Secondary Accent   : #C86D51 (Muted Terracotta)
-#   Text Primary       : #1C2524 (Charcoal Ink)
-#   Text Muted         : #5A6664 (Slate Grey)
 # ---------------------------------------------------------
 st.markdown("""
 <style>
@@ -201,7 +193,6 @@ plt.rcParams.update({
 def load_and_clean_data(file_source):
     raw_df = pd.read_csv(file_source)
 
-    # Audit metrics before cleaning
     audit = {
         "raw_shape": raw_df.shape,
         "missing_before": raw_df.isna().sum().to_dict(),
@@ -376,4 +367,86 @@ with tab_visuals:
     st.markdown('<div class="section-heading">Order Value vs. Delivery Latency Correlation</div>', unsafe_allow_html=True)
 
     # Graph C: Scatterplot with hue='City'
-    fig_c, ax_
+    fig_c, ax_c = plt.subplots(figsize=(12, 4.4))
+    sns.scatterplot(
+        data=filtered_df,
+        x="Order_Amount",
+        y="Delivery_Min",
+        hue="City",
+        palette=BRAND_PALETTE[:len(filtered_df["City"].unique())],
+        s=75,
+        alpha=0.85,
+        edgecolor="#FFFFFF",
+        linewidth=0.6,
+        ax=ax_c
+    )
+    ax_c.set_title("Order Amount (PKR) vs. Delivery Time (Minutes) Across Cities", fontsize=11, fontweight="bold", pad=12)
+    ax_c.set_xlabel("Order Amount (PKR)", fontsize=10, fontweight="bold")
+    ax_c.set_ylabel("Delivery Time (Minutes)", fontsize=10, fontweight="bold")
+    ax_c.grid(True, alpha=0.5)
+    ax_c.legend(title="City", frameon=True, facecolor="#FFFFFF")
+    sns.despine(ax=ax_c)
+    st.pyplot(fig_c)
+    plt.close(fig_c)
+
+# ---------------------------------------------------------
+# TAB 2: CONDITIONS & GROUPBY INSIGHTS
+# ---------------------------------------------------------
+with tab_insights:
+    st.markdown('<div class="section-heading">Segment Diagnostics (User & Operations)</div>', unsafe_allow_html=True)
+
+    cond_col1, cond_col2 = st.columns(2)
+    with cond_col1:
+        st.markdown(f"""
+        <div class="insight-card">
+            <div class="insight-title">Company Delay Check: Slow Delivered Orders (&gt; {delay_threshold} mins)</div>
+            <p class="insight-body">Identified <strong>{len(slow_delivered)}</strong> completed deliveries that exceeded the {delay_threshold}-minute SLA window.</p>
+        </div>
+        """, unsafe_allow_html=True)
+        with st.expander("View Slow Delivered Orders Table"):
+            st.dataframe(slow_delivered, use_container_width=True)
+
+    with cond_col2:
+        st.markdown(f"""
+        <div class="insight-card">
+            <div class="insight-title">User Value Segment: Fast & Budget Orders (&le; 35 mins &amp; &lt; PKR {budget_threshold})</div>
+            <p class="insight-body">Identified <strong>{len(fast_budget_orders)}</strong> high-efficiency orders meeting both speed and affordability criteria.</p>
+        </div>
+        """, unsafe_allow_html=True)
+        with st.expander("View Fast & Budget-Friendly Orders Table"):
+            st.dataframe(fast_budget_orders, use_container_width=True)
+
+    st.markdown('<div class="section-heading">GroupBy Summary: City & Time Slot Averages</div>', unsafe_allow_html=True)
+    summary = (
+        filtered_df.groupby(["City", "Time_Slot"])[["Delivery_Min", "Order_Amount"]]
+        .mean()
+        .round(1)
+        .reset_index()
+        .rename(columns={
+            "Delivery_Min": "Avg Delivery Time (Min)",
+            "Order_Amount": "Avg Order Amount (PKR)"
+        })
+    )
+    st.dataframe(summary, use_container_width=True, hide_index=True)
+
+# ---------------------------------------------------------
+# TAB 3: DATA HYGIENE & RAW INSPECTION
+# ---------------------------------------------------------
+with tab_audit:
+    st.markdown('<div class="section-heading">Step 1 & 2: Dataset Cleaning Audit</div>', unsafe_allow_html=True)
+
+    a1, a2, a3, a4 = st.columns(4)
+    a1.metric("Raw Row Count", f"{audit['raw_shape'][0]:,}")
+    a2.metric("Raw Columns", f"{audit['raw_shape'][1]}")
+    a3.metric("Exact Duplicates Found", f"{audit['duplicates_before']:,}")
+    a4.metric("Clean Rows Retained", f"{audit['clean_count']:,}")
+
+    st.markdown("**Missing Values Detected Before Cleaning**")
+    missing_df = pd.DataFrame(
+        list(audit["missing_before"].items()),
+        columns=["Column Name", "Missing Count"]
+    )
+    st.dataframe(missing_df, use_container_width=True, hide_index=True)
+
+    st.markdown("**Cleaned Dataset Preview**")
+    st.dataframe(filtered_df.head(20), use_container_width=True)
