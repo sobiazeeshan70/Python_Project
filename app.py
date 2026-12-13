@@ -389,6 +389,129 @@ with tab_visuals:
     st.pyplot(fig_c)
     plt.close(fig_c)
 
+    fig_c, ax_c = plt.subplots(figsize=(11, 4.5))
+    sns.scatterplot(
+        data=filtered_df,
+        x="Order_Amount",
+        y="Delivery_Min",
+        hue="City",
+        palette=BRAND_PALETTE[:len(filtered_df["City"].unique())],
+        s=70,
+        alpha=0.8,
+        ax=ax_c
+    )
+    ax_c.axhline(y=delay_threshold, linestyle="--", color="#B83A2D", linewidth=1.4)
+    ax_c.set_title("Order Amount vs Delivery Time (Categorized by City)", fontsize=11, fontweight="bold", pad=12)
+    ax_c.set_xlabel("Order Amount (PKR)", fontsize=10, fontweight="bold")
+    ax_c.set_ylabel("Delivery Time (Minutes)", fontsize=10, fontweight="bold")
+    ax_c.grid(True, alpha=0.4)
+    ax_c.legend(title="City", frameon=True, facecolor="#FFFFFF")
+    sns.despine(ax=ax_c)
+    st.pyplot(fig_c)
+    plt.close(fig_c)
+
+    # -----------------------------------------------------
+    # NEW GRAPHS: Pie chart and Box plot
+    # -----------------------------------------------------
+    st.markdown('<div class="section-heading">Order Share & Delivery Time Spread</div>', unsafe_allow_html=True)
+
+    c_pie, c_box = st.columns(2)
+
+    # Graph D: Pie chart -> Share of orders by Status
+    with c_pie:
+        st.markdown("**Share of Orders by Status**")
+        status_counts = filtered_df["Status"].value_counts()
+        fig_d, ax_d = plt.subplots(figsize=(6, 4.5))
+        ax_d.pie(
+            status_counts,
+            labels=status_counts.index,
+            autopct="%1.1f%%",
+            startangle=90,
+            colors=BRAND_PALETTE[:len(status_counts)],
+            explode=[0.04] * len(status_counts),
+            wedgeprops={"edgecolor": "white", "linewidth": 1.5},
+            textprops={"color": "#1C2524", "fontsize": 10},
+        )
+        ax_d.set_title("Delivered vs Cancelled Orders", fontsize=11, fontweight="bold", pad=12)
+        st.pyplot(fig_d)
+        plt.close(fig_d)
+
+    # Graph E: Box plot -> Delivery time spread per City, split by Time_Slot
+    with c_box:
+        st.markdown("**Delivery Time Spread by City (Categorized by Time Slot)**")
+        fig_e, ax_e = plt.subplots(figsize=(7, 4.5))
+        sns.boxplot(
+            data=filtered_df,
+            x="City",
+            y="Delivery_Min",
+            hue="Time_Slot",
+            palette=BRAND_PALETTE[:len(filtered_df["Time_Slot"].unique())],
+            ax=ax_e
+        )
+        ax_e.axhline(y=delay_threshold, linestyle="--", color="#B83A2D", linewidth=1.4)
+        ax_e.set_title("Median and Spread of Delivery Time", fontsize=11, fontweight="bold", pad=12)
+        ax_e.set_xlabel("City", fontsize=10, fontweight="bold")
+        ax_e.set_ylabel("Delivery Time (Minutes)", fontsize=10, fontweight="bold")
+        ax_e.grid(axis="y", alpha=0.5)
+        ax_e.legend(title="Time Slot", frameon=True, facecolor="#FFFFFF")
+        sns.despine(ax=ax_e)
+        st.pyplot(fig_e)
+        plt.close(fig_e)
+
+# ---------------------------------------------------------
+# TAB 2: OPERATIONAL CONDITIONS & GROUPBY
+# ---------------------------------------------------------
+with tab_insights:
+    st.markdown('<div class="section-heading">Operational Conditions</div>', unsafe_allow_html=True)
+
+    i_left, i_right = st.columns(2)
+    with i_left:
+        st.markdown(
+            f'<div class="insight-card"><div class="insight-title">Slow Delivered Orders (>{delay_threshold} mins)</div>'
+            f'<p class="insight-body">{len(slow_delivered):,} orders were delivered later than the threshold.</p></div>',
+            unsafe_allow_html=True
+        )
+        st.dataframe(slow_delivered, use_container_width=True)
+
+    with i_right:
+        st.markdown(
+            f'<div class="insight-card"><div class="insight-title">Fast and Budget-Friendly Orders (<=35 mins, <{budget_threshold} PKR)</div>'
+            f'<p class="insight-body">{len(fast_budget_orders):,} orders met both conditions.</p></div>',
+            unsafe_allow_html=True
+        )
+        st.dataframe(fast_budget_orders, use_container_width=True)
+
+    st.markdown('<div class="section-heading">Average by City and Time Slot</div>', unsafe_allow_html=True)
+    summary = (
+        filtered_df.groupby(["City", "Time_Slot"])[["Delivery_Min", "Order_Amount"]]
+        .mean()
+        .round(1)
+    )
+    st.dataframe(summary, use_container_width=True)
+
+# ---------------------------------------------------------
+# TAB 3: DATA HYGIENE & RAW INSPECTION
+# ---------------------------------------------------------
+with tab_audit:
+    st.markdown('<div class="section-heading">Data Hygiene Audit</div>', unsafe_allow_html=True)
+
+    a1, a2, a3 = st.columns(3)
+    with a1:
+        st.metric("Raw Rows", f"{audit['raw_shape'][0]:,}")
+    with a2:
+        st.metric("Duplicate Rows (Before)", f"{audit['duplicates_before']:,}")
+    with a3:
+        st.metric("Clean Rows Remaining", f"{audit['clean_count']:,}")
+
+    st.markdown("**Missing Values per Column (Before Cleaning)**")
+    st.dataframe(
+        pd.DataFrame.from_dict(audit["missing_before"], orient="index", columns=["Missing Count"]),
+        use_container_width=True
+    )
+
+    st.markdown("**First 5 Raw Rows**")
+    st.dataframe(audit["raw_head"], use_container_width=True)
+
 # ---------------------------------------------------------
 # TAB 2: CONDITIONS & GROUPBY INSIGHTS
 # ---------------------------------------------------------
