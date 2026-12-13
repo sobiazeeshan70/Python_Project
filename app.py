@@ -410,6 +410,29 @@ with tab_visuals:
     st.pyplot(fig_c)
     plt.close(fig_c)
 
+        # Graph E: Heatmap -> Average delivery time for City vs Time Slot
+    st.markdown('<div class="section-heading">Delivery Time Heatmap: City vs Time Slot</div>', unsafe_allow_html=True)
+
+    heat_pivot = filtered_df.pivot_table(
+        index="City", columns="Time_Slot", values="Delivery_Min", aggfunc="mean"
+    )
+
+    fig_e, ax_e = plt.subplots(figsize=(12, 4.2))
+    sns.heatmap(
+        heat_pivot,
+        annot=True,
+        fmt=".1f",
+        cmap="YlOrBr",
+        linewidths=1,
+        linecolor="#FFFFFF",
+        cbar_kws={"label": "Avg Delivery Time (Minutes)"},
+        ax=ax_e
+    )
+    ax_e.set_title("Average Delivery Time (Minutes) by City and Time Slot", fontsize=11, fontweight="bold", pad=12)
+    ax_e.set_xlabel("Time Slot", fontsize=10, fontweight="bold")
+    ax_e.set_ylabel("City", fontsize=10, fontweight="bold")
+    st.pyplot(fig_e)
+    plt.close(fig_e)
     # -----------------------------------------------------
     # NEW GRAPHS: Pie chart and Box plot
     # -----------------------------------------------------
